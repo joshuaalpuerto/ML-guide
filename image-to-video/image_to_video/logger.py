@@ -53,4 +53,18 @@ def setup_logger():
     return logger
 
 
+def add_log_file(path):
+    """Also write every log line to a file. Returns the handler, to remove later."""
+    root = logging.getLogger()
+    handler = logging.FileHandler(path)
+    handler.setFormatter(root.handlers[0].formatter)
+    root.addHandler(handler)
+    return handler
+
+
+def remove_log_file(handler):
+    logging.getLogger().removeHandler(handler)
+    handler.close()
+
+
 logger = setup_logger()

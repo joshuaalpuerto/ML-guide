@@ -1,49 +1,73 @@
 from textwrap import dedent
 
-CINEMATOGRAPHER_PROMPT = dedent(
+STORYBOARD_PROMPT = dedent(
     """
-  Think like a cinematographer who has keen to details, your tasks is to describe in detailed what should happen on each frame of the video given a plot below. You should output {max_iteration} frames to complete the video. When writing prompts, focus on detailed, chronological descriptions of actions and scenes. Include specific movements, appearances, camera angles, and environmental details - all in a single flowing paragraph. Start directly with the action, and keep descriptions literal and precise. Your output should be wrapped in JSON format: ```json```. 
+  Think like a cinematographer planning a single {duration}-second video of the plot below.
 
-  >> Example:
-  Plot: 
-  A ball rolls from the left side of a grassy field to the right
+  Write two things:
 
-  Output:
-  [
-      {{
-        "prompt": "The camera captures a sunny grassy field from a slightly low angle, showing a small red ball resting still on the far-left side of the frame. The ball casts a soft shadow onto the grass, and the sunlight highlights its glossy surface. Gentle blades of grass sway slightly in the breeze, and the distant horizon is a blurred line of trees under a clear blue sky."
-      }},
-      {{
-        "prompt": "The red ball begins rolling toward the center of the frame, its shadow shifting subtly along with its motion. The camera tracks the ball smoothly, keeping it in focus while the background remains slightly blurred. The grass near the ball bends gently as it moves, and faint tire-like streaks mark its rolling path."
-      }},
-      {{
-        "prompt": "The ball has rolled halfway across the frame, now slightly scuffed from the grass. Its shadow elongates toward the right as the sun’s angle changes slightly. The camera adjusts to follow the motion, centering the ball, while a faint breeze ripples the distant tree line."
-      }},
-      {{
-        "prompt": "The ball approaches the right side of the frame, moving slightly faster. The sunlight glints off its surface, and the shadow narrows as the ball slows near a small patch of clover. The camera pans slightly to keep the ball in view, with subtle grass movement maintaining realism."
-      }},
-      {{
-        "prompt": "The red ball comes to a stop on the far-right edge of the frame, partially hidden in taller grass. Its shadow darkens slightly as the sun lowers, casting a warm golden light over the field. The breeze subsides, and the distant horizon grows dimmer as evening approaches."
-      }}
-    ]
-  >> end of example
+  1. "images": exactly {image_count} image prompt(s) that set the look of the video.
+  {image_instructions}
+  Describe appearance, clothing, setting, lighting and style in one detailed paragraph per image.
 
-  Plot: 
+  2. "scenes": exactly {scene_count} scenes in chronological order, about {seconds_per_scene} seconds each.
+  The images already show how everything looks, so only describe what happens: how the subject moves, what changes around them, how the camera moves and what we hear.
+  Each scene must visibly move the story forward from the previous one, and be short enough to happen in its time. Use one or two literal, precise sentences per scene.
+
+  Output only JSON in this format:
+  {{"images": ["..."], "scenes": ["...", "..."]}}
+
+  Plot:
   {plot}
-
-  Output:
   """
 )
 
+# Keyed by the number of images
+IMAGE_INSTRUCTIONS = {
+    1: "It is the opening frame of the video: the main character in the setting, just before the action starts.",
+    2: "The first shows only the main character, full body, on a plain neutral background. The second shows only the environment, with no people in it.",
+}
 
-NEXT_FRAME_PROMPT = dedent(
+IMAGE_ROLES = {
+    1: "The video starts exactly on the provided image.",
+    2: "Image 1 is the main character. Image 2 is the environment. Show the character from image 1 inside the environment from image 2, not on the plain background of image 1.",
+}
+
+EXPAND_EDIT_PROMPT = dedent(
     """
-  Your goal is is to generate a prompt that will generate the image frame based of the previous frames. These frames are given provided by a cinematographer, so make sure to capture specific movements, appearances, camera angles, and environmental details - all in a single flowing paragraph. Your output should only contain the prompt.
+  An image editing model will change an existing image. Turn the user's request into a clear, detailed instruction for it.
 
-  Current frame:
-  {current_frame}
+  Original description of the image:
+  {image_prompt}
 
-  Previous frames:
-  {previous_frames}
+  Edits already applied to it:
+  {previous_edits}
+
+  User's request:
+  {change}
+
+  Rules:
+  - Do exactly what the user asks. Make it specific (colors, materials, position, lighting), but do not add changes they did not ask for.
+  - Say what must stay the same: the character's identity, pose, framing, background and style, except where the request changes them.
+  - Write one paragraph of at most 80 words.
+
+  Output only JSON in this format:
+  {{"instruction": "..."}}
+  """
+)
+
+# Used as is when the request could not be expanded
+IMAGE_EDIT_PROMPT = "{change}. Keep everything else in the image exactly the same."
+
+VIDEO_PROMPT = dedent(
+    """
+  {image_roles}
+
+  {plot}
+
+  Single continuous shot, no cuts:
+  {timeline}
+
+  Natural motion and synchronized sound. No on-screen text.
   """
 )
