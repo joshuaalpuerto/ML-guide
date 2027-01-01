@@ -37,6 +37,8 @@ def setup_logger():
         "fireworks",
         "langchain",
         "openai",
+        # logs every chunk of the PNGs that ComfyUI returns
+        "PIL",
     ]
 
     # Dynamically add loggers with ERROR level to suppress DEBUG logs
